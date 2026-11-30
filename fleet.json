@@ -1,0 +1,7 @@
+{
+ "beat_s": 120,
+ "cold_wait_s": 90,
+ "stale_s": 900,
+ "version": 1,
+ "writer_stale_s": 3600
+}
