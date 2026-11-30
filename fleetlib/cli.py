@@ -849,6 +849,12 @@ def main(argv=None):
         return EX_USAGE
     try:
         return a.fn(a) or 0
+    except BrokenPipeError:  # `fleet status | head`: the reader left
+        try:
+            sys.stdout.close()
+        except OSError:
+            pass
+        return 0
     except model.BadJob as e:
         print("fleet: bad job: %s" % e, file=sys.stderr)
         return EX_USAGE

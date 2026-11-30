@@ -35,6 +35,7 @@ What a work can say:
 | `--parallel N` | N of its jobs at once, for work without a writable state (screens, panels over a list); work on a state is one job at a time by its writer lock |
 | `--max-failures N` | default 2 |
 | `--gap S` | at least S seconds between the starts of its jobs (default 60): the brake for a work whose jobs end at once |
+| `--retry-after S` | how long the work waits after a job that exits 75 (default 1800). Exit 75 means "nothing can be done now" (a usage limit of the thinking worker, an outage): it is not a failure and does not pause the work |
 | `--priority P` | lower for fillers: they take what is left and are overtaken whenever something more important is queued |
 
 **A work stops itself rather than burn a night.** After `max-failures` failed jobs in a row it is paused with the reason (`fleet status` shows
@@ -56,13 +57,13 @@ workers.
 ## 3. A machine joins with one command
 
 ```
-git clone <the repository> && cd <it>
-export FLEET_QUEUE=<the queue>          # not needed when the queue is the repository's own fleet-queue branch
-fleet selftest && fleet worker run
+git clone https://github.com/gsheng0/compute.git ~/compute && cd ~/compute
+./fleet selftest && ./fleet worker run
 ```
 
-No `worker.json` is needed. The worker takes its name from the host, offers all its CPUs and 80 % of its RAM, uses the clone it was started from for
-`--ref` and `--follow` checkouts, counts NVIDIA GPUs through `nvidia-smi`, and publishes what it has as labels (`os:`, `arch:`, `has:java`,
+No `worker.json` is needed, and no queue setting: the queue is the `fleet-queue` branch of the repository the tool was cloned from. The worker takes
+its name from the host, offers all its CPUs and 80 % of its RAM, clones the repositories its jobs name the first time it meets them (a job at a
+commit records which repository the commit is in), counts NVIDIA GPUs through `nvidia-smi`, and publishes what it has as labels (`os:`, `arch:`, `has:java`,
 `has:codex`, `has:rclone`, `sh`, ...). The blob store comes from the queue's own settings (`fleet config store rclone:r2:stickfront-fleet`, or
 `fleet init --store ...`), so it is named once for all machines; a machine that reaches it differently says so in its own config. A config file is
 only for what cannot be detected: an AMD or Apple GPU, a venv (`labels`, `env`), a smaller share of the machine.
@@ -86,7 +87,7 @@ work's minimum CPUs or its `--needs`); if a work is paused, someone must look at
 | Work | As a standing work | What is needed first |
 |---|---|---|
 | Fillers that need only a commit and a game version: extra holdouts, custom-ladder runs, `dev:simulate` sweeps, bot searches | `fleet work add ... --priority -5 --parallel N --use game/vN:...` | nothing |
-| A loop's rounds | `--follow <loop branch>`, the loop's `state/` and `last_run/` as states, one round per job | a "one round, then push" entry point for the driver: today `codex_loop.sh` is bound to `~/prj/<worktree>` and to its log folder (design.md section 10.1). In a job, each round starts in a clean checkout of the branch head, which removes the driver's worst edge (a half-edited bot left by a killed round). The loop owner's step. |
+| A loop's rounds | `--follow <loop branch>`, the loop's `state/`, `last_run/` and the driver's log folder as states, one round per job: `bash tools/wsl/fleet_round.sh LOOP BRANCH` (in the game repository; its `docs/plans/fleet/loop_rounds.md`) | built 2026-11-30: the loop's own driver runs exactly one round in the job's checkout and pushes. Each machine that takes rounds needs the thinking worker (Codex, or `ROUND_WORKER_CMD`) logged in. Not yet run with a real worker. |
 | A training run in chunks | `--state run/<name>:...`, `--until '<the run reached its last iteration>'`, `fleet state set run/<name> --needs gpu:cuda` | the trainer's portability items (state.md section 6), unless every GPU machine keeps the same paths; chunks on the one PC work today through `--link` |
 | Panels after each chunk of a run | a second work, `--use run/<name>:...#weights/*`, or `--after` from the agent that reads them | - |
 

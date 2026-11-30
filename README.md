@@ -99,7 +99,9 @@ fleet work list        fleet work show NAME        fleet work pause NAME        
 
 The fleet queues the work's next job whenever its last one has ended (every worker checks, every poll: there is nothing to keep alive), and any
 machine with room takes it. `{seq}` in the command is the chunk's number. `--follow BRANCH`: each job runs at that branch's head when it starts, so work
-that commits and pushes continues from its own last commit. `--until CMD` (exit 0 after a successful job) or `--max-jobs` finish a work. A work
+that commits and pushes continues from its own last commit (the checkout's remote for the push is in `$FLEET_REMOTE`). `--until CMD` (exit 0 after
+a successful job) or `--max-jobs` finish a work. A job that exits 75 says "not now" (a usage limit, an outage): the work waits `--retry-after`
+seconds (30 minutes) and tries again, and that is not a failure. A work
 **pauses itself** after two failed jobs in a row, or when its job is cancelled, and `fleet status` says why; `fleet work resume` restarts it.
 Its jobs start at most once per `--gap` seconds (default 60), so a job that ends at once cannot flood the queue, and the records of its old
 successful jobs are dropped as it goes (the last 50 stay).
