@@ -262,7 +262,22 @@ m2 (never ran a bench), same commit:
      with --use loop/elementalfog:...:    CURRENT     (4 files fetched)
 ```
 
-The baseline's numbers are those of the loop's own last `results.tsv` row. Not run for real: a training launch, and anything on Windows or macOS.
+The baseline's numbers are those of the loop's own last `results.tsv` row.
+
+**A loop as a standing work (2026-11-30).** The game's `order` loop, `fleet work add order --follow loop ... -- bash tools/wsl/fleet_round.sh order loop`,
+two workers, an rclone store; the loop's own driver and bench, with a stub in place of the Codex worker (it makes one edit and runs the bench):
+
+```
+round 1  m1   re-baseline (no stored best yet), then the candidate: DISCARD: block B did not confirm      37 min   pushed 1 commit
+round 2  m1   queued by the fleet the moment round 1 was reported; started at round 1's commit,
+              states warm, no re-baseline: DISCARD                                                         18 min   pushed 1 commit
+round 3  m2   a machine that had never seen the loop: cloned the repository itself, fetched the states
+              (21.7 MB stored best, 62.4 MB last run), no re-baseline:
+              DISCARD gate_score 64.9 (old 81.9) stage 0: S -9.1 < -3.0; changed S 512/944                  4 min   pushed 1 commit
+```
+
+Nobody submitted a round or named a machine. Not run for real: a round with a real Codex or Claude worker, a training launch, and anything on
+Windows or macOS.
 
 ## Tests
 
