@@ -411,12 +411,24 @@ class ModelTest(unittest.TestCase):
         model.feed(self.st, t + 6)
         self.assertEqual(w["retries"], 0)
 
+    def test_waiting_for_a_first_clone_is_not_counted_as_a_handback(self):
+        j = self.job(ref=SHA)
+        for n in range(60):
+            model.claim(j, "m", "t", n)
+            model.give_back(j, n, "still cloning x", count=False)
+        self.assertEqual((j["state"], j["handbacks"]), ("queued", 0))
+
     def test_one_name_for_a_repository(self):
         key = "github.com/gsheng0/skinny-kingodm"
         for url in ("https://github.com/gsheng0/skinny-kingodm.git", "git@github.com:gsheng0/skinny-kingodm.git", "https://github.com/gsheng0/skinny-kingodm",
                     "ssh://git@github.com/gsheng0/Skinny-Kingodm/"):
             self.assertEqual(model.repo_key(url), key)
+        self.assertEqual(model.repo_key("ssh://git@github.com:22/gsheng0/skinny-kingodm.git"), key)
+        self.assertEqual(model.repo_key("HTTPS://GitHub.com/gsheng0/skinny-kingodm"), key)
+        self.assertEqual(model.repo_key("file:///srv/git/game.git"), "/srv/git/game.git")
         self.assertEqual(model.repo_key("/srv/git/game.git"), "/srv/git/game.git")
+        from fleetlib import worker
+        self.assertNotEqual(worker.safe_key("host/a_b/c"), worker.safe_key("host/a/b_c"))
         self.assertEqual(model.repo_key("C:/Users/George/proj/x"), "C:/Users/George/proj/x")
 
     def test_idle(self):

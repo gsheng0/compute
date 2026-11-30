@@ -54,6 +54,12 @@ def default_config(name=None):
     }
 
 
+def safe_key(key):
+    """A folder name for a repository key: readable, and never the same for two keys (`a/b_c` and `a_b/c` would both read `a_b_c`)."""
+    import hashlib
+    return "%s-%s" % (re.sub(r"[^A-Za-z0-9._-]+", "_", key)[-60:].strip("_"), hashlib.sha256(key.encode()).hexdigest()[:8])
+
+
 def load_config(path=None):
     explicit = bool(path)
     path = Path(path) if path else fleet_home() / "worker.json"
@@ -365,7 +371,8 @@ class Worker:
                         model.give_back(j, now, why[:200])
                         plan["store_down"] = STORE_PAUSE_S if why.startswith("state unavailable") else 30
                     elif loc.giveback and not j["cancel"] and loc.exit.get("reason") == "stopped":
-                        model.give_back(j, now, loc.giveback if isinstance(loc.giveback, str) and loc.giveback != "1" else "worker stopped")
+                        why = loc.giveback if isinstance(loc.giveback, str) and loc.giveback != "1" else "worker stopped"
+                        model.give_back(j, now, why, count=not why.startswith(("cloning ", "still cloning ")))
                         if j["attempt"] == 0 and not (loc.folder / "run.json").exists():
                             j["pin"] = None  # it never started here: nothing of it is on this machine
                     else:
@@ -528,10 +535,10 @@ class Worker:
             if not Path(mapped["path"], ".git").exists():
                 raise NotNow("the clone %s that the config maps %s to is not there" % (mapped["path"], key), "ref")
             return mapped["path"], mapped["remote"]
-        path = fleet_home() / "repos" / re.sub(r"[^A-Za-z0-9._-]+", "_", key)
+        path = fleet_home() / "repos" / safe_key(key)
         if (path / ".git").exists():
             return str(path), "origin"
-        part = Path(str(path) + ".cloning")
+        part = Path("%s.cloning-%d" % (path, os.getpid()))  # this process's own: a restarted worker never deletes a clone another one is making
         proc = self.cloning.get(key)
         if proc is None:
             shutil.rmtree(part, ignore_errors=True)
@@ -556,7 +563,10 @@ class Worker:
                 why = "git clone exit %s" % rc
             shutil.rmtree(part, ignore_errors=True)
             raise NotNow("cannot clone %s here: %s" % (url, why), "ref")
-        os.replace(part, path)
+        if (path / ".git").exists():  # another worker process of this home finished the same clone first
+            shutil.rmtree(part, ignore_errors=True)
+        else:
+            os.replace(part, path)
         self.log("cloned %s" % url)
         return str(path), "origin"
 
@@ -586,7 +596,7 @@ class Worker:
                 if not answers:  # this worker's fault, not the job's
                     raise NotNow("the remote %s of %s does not answer" % (remote, repo), "ref")
                 raise QueueError("commit %s is not in remote %s of %s (is it pushed?)" % (sha[:12], remote, repo))
-        path = self.dir / "pool" / re.sub(r"[^A-Za-z0-9._-]+", "_", model.repo_key(job["repo"])) / ("pool-%d" % slot)
+        path = self.dir / "pool" / safe_key(model.repo_key(job["repo"])) / ("pool-%d" % slot)
         # a state that a cut-short job left in this checkout must not be cleaned away with it
         left = states.bring_home_under(path, log=self.log)
         if left:

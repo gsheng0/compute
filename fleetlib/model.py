@@ -346,10 +346,12 @@ def _num(x):
 def repo_key(url):
     """One name for a repository however its URL is spelt (https, ssh, with or without .git): 'github.com/owner/name'; a local path stays a path."""
     u = str(url).strip()
-    m = re.match(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)[:/](.+?)(?:\.git)?/?$", u)
-    if m and not u.startswith(("/", ".", "~")) and not re.match(r"^[A-Za-z]:[\\/]", u):
-        return (m.group(1) + "/" + m.group(2)).lower()
-    return u.rstrip("/")
+    if u.lower().startswith("file://"):
+        u = u[7:]
+    if u.startswith(("/", ".", "~")) or re.match(r"^[A-Za-z]:[\\/]", u):
+        return u.rstrip("/")  # a path on this machine
+    m = re.match(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://)?(?:[^@/]+@)?([^/:]+)(?::\d+(?=/))?[:/](.+?)(?:\.git)?/?$", u)
+    return (m.group(1) + "/" + m.group(2)).lower() if m else u.rstrip("/")
 
 
 def writers(state):
@@ -484,11 +486,12 @@ def release_lost(job, now, why):
 MAX_HANDBACKS = 20
 
 
-def give_back(job, now, why="worker stopped"):
+def give_back(job, now, why="worker stopped", count=True):
     """A job its worker could not run or was told to stop, through no fault of the job (`worker stop --now`, the store or the remote away): queued
-    again, the attempt not counted. A job that keeps being handed back fails in the end, with the reason, so that someone sees it."""
+    again, the attempt not counted. A job that keeps being handed back fails in the end, with the reason, so that someone sees it; waiting for
+    a first clone to finish (`count=False`) is not counted towards that."""
     job.update({"state": "queued", "worker": None, "claim": None, "exit": None, "started": None, "attempt": max(0, job["attempt"] - 1),
-                "reason": "requeued: %s" % why, "handbacks": job.get("handbacks", 0) + 1})
+                "reason": "requeued: %s" % why, "handbacks": job.get("handbacks", 0) + (1 if count else 0)})
     if job["ref_branch"]:
         job["ref"] = None
     if job["handbacks"] > MAX_HANDBACKS:
@@ -648,7 +651,7 @@ def _feed_one(state, w, now, notes):
             if j.get("work_done"):
                 w["finished"] = True
                 notes.append("work %s is finished (%s)" % (w["name"], j["id"]))
-        elif j["state"] == "failed" and j.get("exit") == 75 and not str(j.get("reason") or "").startswith(("check", "the work")):
+        elif j["state"] == "failed" and j.get("reason") == "exit 75":
             # exit 75 (EX_TEMPFAIL): "nothing can be done now, come back later" (a usage limit, an outage). Not a failure: the next job waits.
             w["retries"] = w.get("retries", 0) + 1
             w["fed"] = now + (w.get("retry_after_s") or 1800) - (w.get("min_gap_s") or 0)

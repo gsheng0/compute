@@ -185,9 +185,12 @@ def cmd_work(a):
 
 def _print_works(st, now):
     for w in sorted(st.works.values(), key=lambda w: w["name"]):
+        waits = (w.get("fed") or 0) + (w.get("min_gap_s") or 0) - now
         status = "finished" if w["finished"] else ("PAUSED: " + w["paused"]) if w["paused"] else "active"
+        if status == "active" and not w["live"] and waits > 90:
+            status = "waiting: its job asked to be tried again later (%d in a row); the next one in %d min" % (w.get("retries", 0), waits // 60 + 1)
         live = ", ".join("%s (%s)" % (i, st.jobs[i]["state"] + ((" on " + st.jobs[i]["worker"]) if st.jobs[i]["state"] == "running" else "")) for i in w["live"] if i in st.jobs)
-        print("  %-22s %-9s job %d, %d done  %s%s" % (w["name"], status.split(":")[0], w["seq"], w["done"], live, ("  " + status) if w["paused"] else ""))
+        print("  %-22s %-9s job %d, %d done  %s%s" % (w["name"], status.split(":")[0], w["seq"], w["done"], live, ("  " + status) if ":" in status else ""))
 
 
 def _spec(a, default_name=None):
