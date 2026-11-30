@@ -1,0 +1,6 @@
+#!/bin/sh
+# fleet: the job queue's command line (README.md). Python 3.10+, standard library only.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+PY="${FLEET_PYTHON:-python3}"
+command -v "$PY" >/dev/null 2>&1 || PY=python
+PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m fleetlib.cli "$@"
