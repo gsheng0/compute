@@ -174,7 +174,7 @@ class State:
         self.cfg = dict(DEFAULTS)
         self.cfg.update(read_json(self.root / "fleet.json", {}) or {})
         if not isinstance(self.cfg.get("version"), int) or self.cfg["version"] > DEFAULTS["version"]:
-            raise QueueError("this queue is format version %r, this fleet reads up to %d: update this repository" % (self.cfg.get("version"), DEFAULTS["version"]))
+            raise QueueError("this queue is format version %r, this fleet reads up to %d: update the fleet tool (git pull in its clone)" % (self.cfg.get("version"), DEFAULTS["version"]))
         self.bad = []
         for k in TIMING_KEYS:  # a setting nobody can work with is ignored (and reported), not allowed to stop every worker
             v = self.cfg.get(k)

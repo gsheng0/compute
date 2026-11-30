@@ -67,7 +67,7 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(sorted(st.bad), ["jobs/poison.json", "jobs/renamed.json", "jobs/typed.json"])
         model.claimable(st, worker("w"), {"cpu": 8, "ram_gb": 8, "gpu": 0})   # and the rules run on what was accepted
         (self.root / "fleet.json").write_text('{"version": 2}')
-        with self.assertRaisesRegex(Exception, "update tools/fleet"):
+        with self.assertRaisesRegex(Exception, "update the fleet tool"):
             model.State(self.root)
 
     def test_movable_default(self):
