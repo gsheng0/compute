@@ -779,7 +779,7 @@ class InProcess(FleetCase):
         out = open(os.devnull, "w")
         self.addCleanup(out.close)
         w = workermod.Worker(conf, self.remote, out=out)
-        self.addCleanup(lambda: [p.wait(timeout=30) for p in w.procs.values()])
+        self.addCleanup(lambda: [p.wait(timeout=30) for p in list(w.procs.values()) + w.ended])
         return w
 
     def finish_all(self, w):

@@ -121,6 +121,7 @@ class Worker:
         self.out = out or sys.stdout
         self.local = {}           # folder name -> Local
         self.procs = {}           # folder name -> Popen of the runner (only for runners this process started)
+        self.ended = []           # runners that wrote their result and were still exiting when their folder was archived: reaped in scan
         self.instance = secrets.token_hex(4)   # this process; a record with another instance means the name is in use elsewhere
         self.where = "%s/%s%s" % (socket.gethostname(), sys.platform, "/wsl" if sysinfo.is_wsl() else "")
         home_id = self.dir / "home.id"         # this folder: two homes (two machines, WSL and its host, a second FLEET_HOME) never share a name
@@ -174,6 +175,7 @@ class Worker:
 
     def scan(self):
         """Reads the job folders: which jobs ended, which runners are gone. Adopts folders left by an earlier worker process."""
+        self.ended = [p for p in self.ended if p.poll() is None]
         for d in sorted((self.dir / "jobs").iterdir()):
             if not d.is_dir():
                 continue
@@ -247,7 +249,9 @@ class Worker:
         else:
             shutil.rmtree(loc.folder, ignore_errors=True)
         self.local.pop(loc.key, None)
-        self.procs.pop(loc.key, None)
+        proc = self.procs.pop(loc.key, None)
+        if proc is not None and proc.poll() is None:
+            self.ended.append(proc)  # exit.json is written just before the runner exits: do not drop the handle of a live process
         logs = sorted((self.dir / "logs").glob("*.log"), key=lambda p: p.stat().st_mtime)
         for p in logs[:-300]:
             p.unlink(missing_ok=True)
